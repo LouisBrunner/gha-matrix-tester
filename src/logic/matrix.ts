@@ -84,6 +84,7 @@ export const expandMatrix = ({
 		}
 	}
 
+	const added: Record<string, string>[] = [];
 	if (include !== undefined) {
 		for (const entry of include) {
 			let matched = false;
@@ -114,7 +115,7 @@ export const expandMatrix = ({
 				matched = true;
 			}
 			if (!matched) {
-				state.push(entry);
+				added.push(entry);
 				factions.push({
 					details: [
 						"added",
@@ -129,6 +130,6 @@ export const expandMatrix = ({
 
 	return {
 		actions: factions,
-		states: state,
+		states: [...state, ...added],
 	};
 };
