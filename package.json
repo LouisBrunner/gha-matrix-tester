@@ -32,8 +32,8 @@
 		"format:fix": "bunx @biomejs/biome check --write ./src",
 		"preview": "vite preview",
 		"start": "vite",
-		"test": "bun run vet",
-		"test:ci": "bun run vet:ci",
+		"test": "bun run vet && bun test",
+		"test:ci": "bun run vet:ci && bun test",
 		"typecheck": "tsc --noEmit",
 		"vet": "bun typecheck && bunx @biomejs/biome check",
 		"vet:ci": "bun typecheck && bunx @biomejs/biome ci"
