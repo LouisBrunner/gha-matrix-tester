@@ -2,30 +2,8 @@ import { CircleX, Pencil, Plus } from "lucide-react";
 // biome-ignore lint/correctness/noUnresolvedImports: Biome can't see react's CJS-exported Fragment
 import { Fragment, memo, useMemo } from "react";
 import type { Matrix } from "@/hooks/useYAMLParser.ts";
+import { expandMatrix } from "@/logic/matrix.ts";
 import { objectEntries } from "@/utils.ts";
-
-const hasNoConflict = (
-	include: Record<string, string>,
-	entry: Record<string, string>,
-	original: Record<string, string[]>,
-): boolean => {
-	const originalEntries = objectEntries(original);
-	if (originalEntries.length === 0) {
-		return false;
-	}
-
-	for (const [key, allowed] of originalEntries) {
-		const includeValue = include[key];
-		const entryValue = entry[key];
-		if (includeValue === undefined || entryValue === undefined) {
-			continue;
-		}
-		if (includeValue !== entryValue || !allowed.includes(includeValue)) {
-			return false;
-		}
-	}
-	return true;
-};
 
 const formatObject = (rec: Record<string, string>) => (
 	<>
@@ -46,11 +24,6 @@ const formatObject = (rec: Record<string, string>) => (
 
 export type MatrixDetailsProps = {
 	matrix: Matrix;
-};
-
-type MatrixAction = {
-	type: "add" | "edit" | "remove";
-	details: (Record<string, string> | string)[];
 };
 
 export const MatrixDetails = memo(({ matrix }: MatrixDetailsProps) => {
@@ -79,97 +52,10 @@ export const MatrixDetails = memo(({ matrix }: MatrixDetailsProps) => {
 		return keys;
 	}, [include, exclude, entries]);
 
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: nope
-	const [actions, finalState] = useMemo(() => {
-		let state: Record<string, string>[] = [];
-		const factions: MatrixAction[] = [];
-
-		for (const [key, values] of objectEntries(entries).toSorted(([a], [b]) =>
-			a.localeCompare(b),
-		)) {
-			if (state.length === 0) {
-				for (const value of values) {
-					state.push({ [key]: value });
-				}
-				continue;
-			}
-
-			const newState: Record<string, string>[] = [];
-			for (const entry of state) {
-				for (const value of values) {
-					newState.push({ ...entry, [key]: value });
-				}
-			}
-			state = newState;
-		}
-
-		if (exclude !== undefined) {
-			for (const entry of exclude) {
-				state = state.filter((stateEntry) => {
-					const allPropertiesMatch = Object.entries(entry).every(
-						([key, value]) => stateEntry[key] === value,
-					);
-					if (allPropertiesMatch) {
-						factions.push({
-							details: [
-								"removed",
-								{ ...stateEntry },
-								"because it matched",
-								entry,
-							],
-							type: "remove",
-						});
-					}
-					return !allPropertiesMatch;
-				});
-			}
-		}
-
-		if (include !== undefined) {
-			for (const entry of include) {
-				let matched = false;
-				for (const stateEntry of state) {
-					if (!hasNoConflict(entry, stateEntry, entries)) {
-						continue;
-					}
-
-					const orig = { ...stateEntry };
-					const newValues: Record<string, string> = {};
-					for (const [key, values] of objectEntries(entry)) {
-						if (stateEntry[key] !== values) {
-							newValues[key] = values;
-						}
-						stateEntry[key] = values;
-					}
-					factions.push({
-						details: [
-							"changed",
-							newValues,
-							"in",
-							orig,
-							"because it matched",
-							entry,
-						],
-						type: "edit",
-					});
-					matched = true;
-				}
-				if (!matched) {
-					state.push(entry);
-					factions.push({
-						details: [
-							"added",
-							entry,
-							"because it was not part of the original values",
-						],
-						type: "add",
-					});
-				}
-			}
-		}
-
-		return [factions, state];
-	}, [include, exclude, entries]);
+	const { actions, states: finalState } = useMemo(
+		() => expandMatrix(matrix),
+		[matrix],
+	);
 
 	return (
 		<div className="flex flex-col gap-2">
